@@ -27,15 +27,6 @@ export default function WaitChart({ history, lunch = [240, 300], maxTime = 600 }
       .join(" ");
   };
 
-  const toArea = (key) => {
-    if (history.length < 2) return "";
-    const line = history
-      .map((pt, idx) => `${idx === 0 ? "M" : "L"}${xScale(pt.now).toFixed(1)},${yScale(pt[key]).toFixed(1)}`)
-      .join(" ");
-    const baselineY = pad.top + plotH;
-    return `${line} L${xScale(history[history.length - 1].now).toFixed(1)},${baselineY} L${xScale(history[0].now).toFixed(1)},${baselineY} Z`;
-  };
-
   const lunchX1 = xScale(lunch[0]);
   const lunchX2 = xScale(lunch[1]);
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * yCeil));
@@ -62,17 +53,6 @@ export default function WaitChart({ history, lunch = [240, 300], maxTime = 600 }
       </div>
 
       <svg viewBox={`0 0 ${W} ${H}`} className="wait-svg" role="img" aria-label="Average wait time chart">
-        <defs>
-          <linearGradient id="areaOpt" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#14b8a6" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#14b8a6" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="areaBase" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
         <rect
           x={lunchX1}
           y={pad.top}
@@ -85,7 +65,13 @@ export default function WaitChart({ history, lunch = [240, 300], maxTime = 600 }
           const y = yScale(val);
           return (
             <g key={val}>
-              <line x1={pad.left} y1={y} x2={W - pad.right} y2={y} className="chart-grid" />
+              <line
+                x1={pad.left}
+                y1={y}
+                x2={W - pad.right}
+                y2={y}
+                className={val === 0 ? "chart-axis-line" : "chart-grid"}
+              />
               <text x={pad.left - 10} y={y + 4} textAnchor="end" fontSize="11" className="chart-axis">
                 {val}m
               </text>
@@ -96,21 +82,16 @@ export default function WaitChart({ history, lunch = [240, 300], maxTime = 600 }
         {xTicks.map((t) => {
           const x = xScale(t);
           return (
-            <g key={t}>
-              <line x1={x} y1={pad.top} x2={x} y2={pad.top + plotH} className="chart-grid-v" />
-              <text x={x} y={H - 8} textAnchor="middle" fontSize="11" className="chart-axis">
-                {fmtClock(t)}
-              </text>
-            </g>
+            <text key={t} x={x} y={H - 8} textAnchor="middle" fontSize="11" className="chart-axis">
+              {fmtClock(t)}
+            </text>
           );
         })}
 
         {history.length >= 2 && (
           <>
-            <path d={toArea("baseAvg")} fill="url(#areaBase)" />
-            <path d={toArea("optAvg")} fill="url(#areaOpt)" />
-            <path d={toPath("baseAvg")} fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            <path d={toPath("optAvg")} fill="none" stroke="#2dd4bf" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={toPath("baseAvg")} fill="none" stroke="#d97706" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={toPath("optAvg")} fill="none" stroke="#4f46e5" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
           </>
         )}
 
@@ -125,8 +106,8 @@ export default function WaitChart({ history, lunch = [240, 300], maxTime = 600 }
           const cx = xScale(last.now);
           return (
             <>
-              <circle cx={cx} cy={yScale(last.baseAvg)} r="4.5" fill="#f59e0b" stroke="#0b1424" strokeWidth="2" />
-              <circle cx={cx} cy={yScale(last.optAvg)} r="4.5" fill="#2dd4bf" stroke="#0b1424" strokeWidth="2" />
+              <circle cx={cx} cy={yScale(last.baseAvg)} r="4" fill="#d97706" stroke="#ffffff" strokeWidth="2" />
+              <circle cx={cx} cy={yScale(last.optAvg)} r="4" fill="#4f46e5" stroke="#ffffff" strokeWidth="2" />
             </>
           );
         })()}
