@@ -2,8 +2,8 @@ import React from "react";
 import { Stethoscope, Users } from "lucide-react";
 
 const STATUS_META = {
-  free: { label: "Free", cls: "status-free" },
-  in_consult: { label: "In Consult", cls: "status-busy" },
+  free: { label: "Available", cls: "status-free" },
+  in_consult: { label: "In consult", cls: "status-busy" },
   lunch: { label: "Lunch", cls: "status-lunch" },
   away: { label: "Away", cls: "status-away" },
 };
@@ -40,7 +40,7 @@ export default function ClinicPanel({ title, subtitle, kind, data }) {
   return (
     <section className={`clinic-panel ${isOpt ? "clinic-opt" : "clinic-base"}`}>
       <header className="clinic-head">
-        <div>
+        <div className="clinic-heading">
           <div className="clinic-title-row">
             <h2>{title}</h2>
             <span className={`tag-pill ${isOpt ? "tag-teal" : "tag-amber"}`}>
@@ -71,12 +71,18 @@ export default function ClinicPanel({ title, subtitle, kind, data }) {
           return (
             <div key={doc.id} className={`doc-box ${doc.status === "away" ? "doc-box-away" : ""}`}>
               <div className="doc-top">
-                <span className="doc-name">
-                  <Stethoscope size={14} /> {doc.name}
-                </span>
+                <div className="doc-identity">
+                  <span className="doc-avatar">{doc.name.replace("Dr. ", "")}</span>
+                  <div>
+                    <span className="doc-name">
+                      <Stethoscope size={13} /> {doc.name}
+                    </span>
+                    <span className="doc-seen">{doc.served_count} completed</span>
+                  </div>
+                </div>
                 <span className={`status-pill ${st.cls}`}>
                   {doc.status === "away" && doc.away_remaining > 0
-                    ? `Away ${Math.ceil(doc.away_remaining)}m`
+                    ? `Away · ${Math.ceil(doc.away_remaining)}m`
                     : st.label}
                 </span>
               </div>
@@ -85,30 +91,32 @@ export default function ClinicPanel({ title, subtitle, kind, data }) {
                 <div className="doc-active">
                   <div className="doc-active-row">
                     <strong>{cur.label}</strong>
-                    <span className="muted">{TYPE_LABEL[cur.type]}</span>
+                    <span className={`type-badge type-${cur.type}`}>{TYPE_LABEL[cur.type]}</span>
                   </div>
                   <div className="progress-track">
                     <div className="progress-fill" style={{ width: `${pct}%` }} />
                   </div>
                   <div className="doc-active-sub">
-                    <span>{Math.round(cur.elapsed)}m</span>
+                    <span>{Math.round(cur.elapsed)}m elapsed</span>
                     {cur.expected_total && <span>est. {Math.round(cur.expected_total)}m</span>}
                   </div>
                 </div>
               ) : (
                 <div className="doc-idle">
                   {doc.status === "away"
-                    ? "Unavailable"
+                    ? "Temporarily unavailable"
                     : doc.status === "lunch"
-                      ? "Lunch break"
-                      : `Idle · ${doc.served_count} seen`}
+                      ? "On lunch break"
+                      : "Ready for next patient"}
                 </div>
               )}
 
               <div className="doc-line">
-                <div className="doc-line-head">Line ({doc.queue.length})</div>
+                <div className="doc-line-head">
+                  Queue <span className="line-count">{doc.queue.length}</span>
+                </div>
                 {doc.queue.length === 0 ? (
-                  <div className="empty-text">Empty</div>
+                  <div className="empty-text">No one waiting</div>
                 ) : (
                   <div className="chips-col">
                     {doc.queue.slice(0, 3).map((p) => (
@@ -129,12 +137,13 @@ export default function ClinicPanel({ title, subtitle, kind, data }) {
         <div className="shared-pool">
           <div className="pool-top">
             <span className="pool-label">
-              <Users size={14} /> Shared Waiting Room ({data.pool.length})
+              <Users size={14} /> Shared Waiting Room
+              <span className="pool-count">{data.pool.length}</span>
             </span>
-            <span className="muted">First free doctor takes the next patient</span>
+            <span className="muted pool-hint">Next available doctor takes the next patient</span>
           </div>
           {data.pool.length === 0 ? (
-            <div className="empty-text">No walk-ins or emergencies waiting</div>
+            <div className="empty-text pool-empty">No walk-ins or emergencies waiting</div>
           ) : (
             <div className="pool-chips">
               {data.pool.slice(0, 8).map((p) => (
@@ -148,7 +157,8 @@ export default function ClinicPanel({ title, subtitle, kind, data }) {
         </div>
       ) : (
         <div className="pool-muted">
-          Walk-ins &amp; emergencies wait inside each doctor&apos;s individual line above.
+          <Users size={14} />
+          Walk-ins and emergencies wait in each doctor&apos;s individual line.
         </div>
       )}
     </section>

@@ -29,27 +29,28 @@ function makePoint(state) {
 
 function CompareKpi({ label, baseVal, optVal, unit = "m" }) {
   const diff = optVal - baseVal;
-  const pct = baseVal > 0 ? Math.round((diff / baseVal) * 100) : 0;
-  const sign = diff > 0 ? "+" : "";
+  const pct = baseVal > 0 ? Math.round((Math.abs(diff) / baseVal) * 100) : 0;
   const good = diff <= 0;
+  const empty = baseVal === 0 && optVal === 0;
+  const badgeText = empty ? "No data" : diff === 0 ? "No change" : `${good ? "↓" : "↑"} ${pct}%`;
 
   return (
     <div className="kpi-card">
       <div className="kpi-top">
         <span className="kpi-label">{label}</span>
-        <span className={`delta-badge ${baseVal === 0 && optVal === 0 ? "badge-muted" : good ? "badge-good" : "badge-warn"}`}>
-          {baseVal === 0 && optVal === 0 ? "—" : diff === 0 ? "0%" : `${sign}${pct}%`}
+        <span className={`delta-badge ${empty ? "badge-muted" : good ? "badge-good" : "badge-warn"}`}>
+          {badgeText}
         </span>
       </div>
-      <div className="kpi-values">
-        <div>
+      <div className="kpi-compare">
+        <div className="kpi-metric">
           <span className="kpi-tag tag-amber">Baseline</span>
-          <strong className="kpi-num">{baseVal.toFixed(1)}{unit}</strong>
+          <strong className="kpi-num">{baseVal.toFixed(1)}<small>{unit}</small></strong>
         </div>
-        <span className="kpi-sep">→</span>
-        <div>
+        <span className="kpi-arrow">→</span>
+        <div className="kpi-metric">
           <span className="kpi-tag tag-teal">Optimized</span>
-          <strong className="kpi-num text-teal">{optVal.toFixed(1)}{unit}</strong>
+          <strong className="kpi-num text-teal">{optVal.toFixed(1)}<small>{unit}</small></strong>
         </div>
       </div>
     </div>
@@ -199,10 +200,15 @@ export default function App() {
   if (!state) {
     return (
       <div className="loading-shell">
-        <div className="card loading-card">
-          <Activity size={26} />
+        <div className="loading-card">
+          <div className="brand-icon loading-icon"><Activity size={20} /></div>
           <h2>Hospital Queue Optimizer</h2>
-          {error ? <p className="error-banner">{error}</p> : <p className="muted">Loading clinic simulation…</p>}
+          {error ? <p className="error-banner">{error}</p> : (
+            <p className="muted loading-text">
+              <span className="spinner" aria-hidden="true" />
+              Loading clinic simulation…
+            </p>
+          )}
         </div>
       </div>
     );
@@ -215,11 +221,14 @@ export default function App() {
 
   return (
     <div className="app-root">
-      {/* Slim Single-Row Navbar */}
+      {/* Top Navigation */}
       <nav className="navbar">
         <div className="nav-brand">
           <div className="brand-icon"><Activity size={18} /></div>
-          <span>Hospital Queue Optimizer</span>
+          <div className="brand-copy">
+            <span className="brand-title">Hospital Queue Optimizer</span>
+            <span className="brand-sub">Clinic Operations Lab</span>
+          </div>
         </div>
 
         <div className="nav-tabs" role="tablist">
@@ -253,7 +262,8 @@ export default function App() {
         </div>
 
         <div className="nav-actions">
-          <span className="nav-clock">
+          <span className="nav-clock" title="Current simulation clock">
+            <span className="clock-dot" aria-hidden="true" />
             <Clock size={14} /> {state.clock}
           </span>
           <button
@@ -275,10 +285,10 @@ export default function App() {
       <div className="workspace">
         {/* Left Control Sidebar */}
         <aside className="sidebar">
-          <div className="side-section">
+          <div className="side-section clock-section">
             <div className="side-title">
               <span>Clinic Clock</span>
-              <span className="status-pill status-busy">
+              <span className={`status-pill ${state.now >= state.lunch[0] && state.now < state.lunch[1] ? "status-lunch" : state.now >= state.day_end ? "status-away" : "status-free"}`}>
                 {state.now >= state.lunch[0] && state.now < state.lunch[1]
                   ? "Lunch"
                   : state.now >= state.day_end
@@ -412,20 +422,20 @@ export default function App() {
                 <CompareKpi label="Worst (Max) Wait" baseVal={baseM.max_wait} optVal={optM.max_wait} />
                 <div className="kpi-card">
                   <div className="kpi-top">
-                    <span className="kpi-label">Patients Served</span>
+                    <span className="kpi-label">Waiting Now</span>
                     <span className="delta-badge badge-muted">
-                      {optM.seen} / {optM.total_patients}
+                      {optM.seen} / {optM.total_patients} served
                     </span>
                   </div>
-                  <div className="kpi-values">
-                    <div>
+                  <div className="kpi-compare">
+                    <div className="kpi-metric">
                       <span className="kpi-tag tag-amber">Baseline</span>
-                      <strong className="kpi-num">{baseM.waiting} waiting</strong>
+                      <strong className="kpi-num">{baseM.waiting}<small>waiting</small></strong>
                     </div>
-                    <span className="kpi-sep">·</span>
-                    <div>
+                    <span className="kpi-arrow">→</span>
+                    <div className="kpi-metric">
                       <span className="kpi-tag tag-teal">Optimized</span>
-                      <strong className="kpi-num text-teal">{optM.waiting} waiting</strong>
+                      <strong className="kpi-num text-teal">{optM.waiting}<small>waiting</small></strong>
                     </div>
                   </div>
                 </div>
@@ -435,13 +445,13 @@ export default function App() {
                 <ClinicPanel
                   kind="baseline"
                   title="Baseline Clinic"
-                  subtitle="Random bookings · Walk-ins pinned to one doctor"
+                  subtitle="Random booking · Pinned walk-in lines"
                   data={state.clinics.baseline}
                 />
                 <ClinicPanel
                   kind="optimized"
                   title="Optimized Clinic"
-                  subtitle="Even/ML bookings · Shared pool · Auto-rerouting · Live ETAs"
+                  subtitle="Smart booking · Shared pool · Live ETAs"
                   data={state.clinics.optimized}
                 />
               </section>
@@ -455,6 +465,11 @@ export default function App() {
           {tab === "analytics" && <AnalyticsView state={state} history={history} />}
 
           {tab === "guide" && <GuideView onRunOutageDemo={runDoctorOutageDemo} />}
+
+          <footer className="app-footer">
+            <span>Synthetic clinic simulation · Baseline vs Optimized</span>
+            <span>Same patients &amp; disruptions in both clinics</span>
+          </footer>
         </main>
       </div>
     </div>
