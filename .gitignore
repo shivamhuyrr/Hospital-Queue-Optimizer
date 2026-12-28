@@ -1,6 +1,25 @@
-﻿__pycache__/
-*.joblib
-*.csv
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
 .venv/
 venv/
 .env
+.env.*
+
+# Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Generated data (model artifacts in models/*.joblib are intentionally tracked)
+data/*.csv
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
