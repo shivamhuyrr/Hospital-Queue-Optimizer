@@ -66,7 +66,7 @@ flowchart LR
 
 ## Benchmarks
 
-All benchmark scripts are seeded and reproducible from the repository root after installing `requirements.txt`.
+All benchmark scripts are seeded and reproducible from the repository root after installing `requirements-dev.txt`.
 
 ### Dispatch benchmark — 200 simulated days (`python scheduler/clinic_sim.py`)
 
@@ -107,6 +107,7 @@ Hospital-Queue-Optimizer/
 ├── api/
 │   ├── live_clinic.py           # Incremental live clinic engine + Monte Carlo ETA forecasting
 │   └── main.py                  # FastAPI backend comparing baseline vs. optimized clinics
+├── app.py                       # Root ASGI entrypoint for Vercel's FastAPI preset
 ├── frontend/                    # React + Vite live operations dashboard
 │   ├── src/
 │   │   ├── api.js               # API client for /api/*
@@ -121,10 +122,11 @@ Hospital-Queue-Optimizer/
 │   └── vite.config.js
 ├── models/
 │   ├── train_models.py          # Trains XGBoost duration regressor & no-show classifier on 400 synthetic days
+│   ├── tree_model.py            # NumPy-only inference for exported JSON tree ensembles
 │   ├── wait_estimator.py        # Monte Carlo queue replay wait-time range estimator
 │   ├── evaluate_estimator.py    # Calibrates duration spread (sigma) and evaluates ETA coverage
-│   ├── duration_model.joblib    # Pre-trained XGBoost duration model
-│   └── no_show_model.joblib     # Pre-trained XGBoost no-show probability model
+│   ├── duration_model.json      # Pre-trained duration model (XGBoost trees exported to JSON)
+│   └── no_show_model.json       # Pre-trained no-show model (XGBoost trees exported to JSON)
 ├── scheduler/
 │   ├── clinic_sim.py            # Batch event-loop simulator & 200-day policy benchmark
 │   └── slot_booking.py          # OR-Tools CP-SAT slot optimizer & 40-day booking benchmark
@@ -136,8 +138,10 @@ Hospital-Queue-Optimizer/
 │   ├── test_api.py                 # FastAPI endpoint & lifecycle tests
 │   └── test_models_and_booking.py  # WaitEstimator & CP-SAT booking unit tests
 ├── Dockerfile                   # Multi-stage build: React UI + FastAPI in one image
+├── vercel.json                  # Vercel build command + function exclusions
 ├── pytest.ini
-├── requirements.txt
+├── requirements.txt             # Runtime dependencies only
+├── requirements-dev.txt         # Training, tests, and benchmark dependencies
 └── LICENSE
 ```
 
@@ -151,11 +155,19 @@ Hospital-Queue-Optimizer/
 # From the repository root
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+
+# Runtime app only
 pip install -r requirements.txt
 
-# Optional: retrain the XGBoost models (pre-trained .joblib files are already included in models/)
+# Or all dev dependencies (tests, benchmarks, model training)
+pip install -r requirements-dev.txt
+
+# Optional: retrain XGBoost and re-export the JSON tree models
+# (pre-trained models are already included in models/*.json)
 python models/train_models.py
 ```
+
+Model training needs `xgboost` and `scikit-learn`; serving does not. `train_models.py` exports the fitted boosters to compact JSON (`models/duration_model.json`, `models/no_show_model.json`), and `models/tree_model.py` evaluates them with NumPy at ~1e-5 parity. This keeps the production bundle small enough for serverless deployment.
 
 On macOS/Linux, activate the environment with `source .venv/bin/activate` instead.
 
@@ -225,7 +237,7 @@ Request bodies are validated (seed range, slot mode, tick range, doctor index, o
   ```
 
   The multi-stage `Dockerfile` builds the React dashboard and serves it together with the FastAPI API.
-- **Vercel:** the built React frontend is fully static and can be hosted on Vercel. The stateful FastAPI backend (in-memory sessions plus XGBoost/scikit-learn/OR-Tools dependencies) is not a good fit for Vercel's stateless serverless functions; for a fully live demo, deploy the Docker image to a persistent host or make the API stateless first.
+- **Vercel:** deploy with zero config beyond the included `vercel.json` (builds the React UI into `frontend/dist`) and `app.py` (FastAPI entrypoint). `api.main.app` serves the SPA via `app.frontend(...)`; Vercel's FastAPI preset detects and bundles the root `app.py` with runtime dependencies from `requirements.txt`. `excludeFiles` keeps tests, notebooks, node_modules, and dev tooling out of the function bundle (runtime deps total roughly 250 MB including OR-Tools, under the 500 MB limit). Because sessions are stored in memory, all requests in a session must hit the same warm function instance; expect state resets on cold starts.
 
 ## License
 

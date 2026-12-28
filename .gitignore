@@ -14,8 +14,9 @@ node_modules/
 frontend/dist/
 frontend/.vite/
 
-# Generated data (model artifacts in models/*.joblib are intentionally tracked)
+# Generated data (model artifacts are JSON and tracked in models/)
 data/*.csv
+*.joblib
 *.log
 
 # OS / editors

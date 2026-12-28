@@ -9,7 +9,6 @@ Docs and try-it page:        http://127.0.0.1:8000/docs
 """
 import os, sys, threading
 import numpy as np
-import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -22,7 +21,6 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 MAX_TIME = 600.0     # the demo clock stops here (minutes since 9:00)
@@ -75,11 +73,15 @@ def with_predictions(day):
     m = d["patient_type"] == "appointment"
     if m.any():
         a = d[m]
-        X = pd.DataFrame({"lead_days": a["lead_days"], "prev_no_shows": a["prev_no_shows"],
-                          "day_of_week": a["day_of_week"], "age": a["age"],
-                          "visit_code": a["visit_type"].map({"new": 0, "follow_up": 1, "emergency": 2}),
-                          "scheduled_time": a["scheduled_time"]})
-        d.loc[m, "p_no_show"] = sb.ns_model.predict_proba(X[sb.NS_FEATURES].astype(float))[:, 1]
+        X = np.column_stack([
+            a["lead_days"].to_numpy(dtype=float),
+            a["prev_no_shows"].to_numpy(dtype=float),
+            a["day_of_week"].to_numpy(dtype=float),
+            a["age"].to_numpy(dtype=float),
+            a["visit_type"].map({"new": 0, "follow_up": 1, "emergency": 2}).to_numpy(dtype=float),
+            a["scheduled_time"].to_numpy(dtype=float),
+        ])
+        d.loc[m, "p_no_show"] = sb.ns_model.predict_proba(X)[:, 1]
     return d
 
 
@@ -117,8 +119,11 @@ def new_patient(kind):
     complaints = int(s.rng.choice([1, 2, 3], p=[0.6, 0.3, 0.1]))
     visit = "emergency" if kind == "emergency" else ("new" if s.rng.random() < 0.4 else "follow_up")
     real = true_duration(s.rng, visit, age, complaints, s.now)
-    row = pd.DataFrame([{"visit_type": visit, "age": age, "complaints": complaints, "arrival_time": s.now}])
-    pred = float(predict_durations(sb.dur_model, row)[0])
+    X = np.array([[
+        {"new": 0, "follow_up": 1, "emergency": 2}[visit],
+        float(age), float(complaints), float(s.now),
+    ]])
+    pred = float(predict_durations(sb.dur_model, X)[0])
     return [c.add_patient(kind, visit, age, real, pred) for c in s.clinics.values()]
 
 
@@ -197,4 +202,5 @@ def doctor_away(req: AwayReq):
 
 
 if os.path.isdir(FRONTEND_DIST):
-    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
+    # Literal path lets Vercel's FastAPI integration detect and serve the built SPA.
+    app.frontend("/", directory="frontend/dist", fallback="index.html", check_dir=False)

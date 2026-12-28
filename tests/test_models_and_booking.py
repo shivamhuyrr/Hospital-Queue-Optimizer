@@ -12,7 +12,30 @@ for sub in ("simulator", "models", "scheduler"):
 
 from generate_day import generate_day, make_slots
 from wait_estimator import WaitEstimator, format_range, predict_durations
+from tree_model import load_tree_model
 import slot_booking as sb
+
+
+def test_exported_tree_models_predict_without_ml_frameworks():
+    day = generate_day(42)
+    dur = load_tree_model(os.path.join(ROOT, "models", "duration_model.json"))
+    preds = predict_durations(dur, day)
+    assert preds.shape == (len(day),)
+    assert np.all(preds > 0)
+
+    ns = load_tree_model(os.path.join(ROOT, "models", "no_show_model.json"))
+    appts = day[day["patient_type"] == "appointment"]
+    X = np.column_stack([
+        appts["lead_days"],
+        appts["prev_no_shows"],
+        appts["day_of_week"],
+        appts["age"],
+        appts["visit_type"].map({"new": 0, "follow_up": 1, "emergency": 2}),
+        appts["scheduled_time"],
+    ])
+    probs = ns.predict_proba(X)[:, 1]
+    assert probs.shape == (len(appts),)
+    assert np.all((probs >= 0) & (probs <= 1))
 
 
 def test_format_range_and_wait_estimator():

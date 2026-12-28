@@ -15,9 +15,6 @@ Run from the project root (after train_models.py):  python scheduler/slot_bookin
 """
 import os, sys
 import numpy as np
-import pandas as pd
-import joblib
-from ortools.sat.python import cp_model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 for sub in ("simulator", "models", "scheduler"):
@@ -25,6 +22,7 @@ for sub in ("simulator", "models", "scheduler"):
 from generate_day import generate_day, make_slots, N_DOCTORS, SLOT_MIN, DAY_END, LUNCH, N_WALKINS
 from wait_estimator import predict_durations, VISIT_CODE
 from clinic_sim import run_policy, summarize
+from tree_model import load_tree_model
 
 NS_FEATURES = ["lead_days", "prev_no_shows", "day_of_week", "age", "visit_code", "scheduled_time"]
 WALKIN_MIN = 8.5        # assumed average walk-in consultation length (minutes)
@@ -32,8 +30,8 @@ MAX_PER_SLOT = 2        # overbooking limit
 TIME_SLOPE = 0.0004     # same late-day slowdown the generator uses
 NOMINAL_T = 240         # slot time is unknown while booking, so predictions use mid-day
 
-dur_model = joblib.load(os.path.join(HERE, "..", "models", "duration_model.joblib"))
-ns_model = joblib.load(os.path.join(HERE, "..", "models", "no_show_model.joblib"))
+dur_model = load_tree_model(os.path.join(HERE, "..", "models", "duration_model.json"))
+ns_model = load_tree_model(os.path.join(HERE, "..", "models", "no_show_model.json"))
 
 
 def expected_loads(day):
@@ -41,10 +39,15 @@ def expected_loads(day):
     a = day[day["patient_type"] == "appointment"].copy()
     d = a.assign(arrival_time=NOMINAL_T)
     pred = predict_durations(dur_model, d)
-    X = pd.DataFrame({"lead_days": a["lead_days"], "prev_no_shows": a["prev_no_shows"],
-                      "day_of_week": a["day_of_week"], "age": a["age"],
-                      "visit_code": a["visit_type"].map(VISIT_CODE), "scheduled_time": NOMINAL_T})
-    p_no = ns_model.predict_proba(X[NS_FEATURES].astype(float))[:, 1]
+    X = np.column_stack([
+        a["lead_days"].to_numpy(dtype=float),
+        a["prev_no_shows"].to_numpy(dtype=float),
+        a["day_of_week"].to_numpy(dtype=float),
+        a["age"].to_numpy(dtype=float),
+        a["visit_type"].map(VISIT_CODE).to_numpy(dtype=float),
+        np.full(len(a), float(NOMINAL_T)),
+    ])
+    p_no = ns_model.predict_proba(X)[:, 1]
     return pred * (1 - p_no)
 
 
@@ -57,6 +60,8 @@ def walkin_background(times):
 def solve_booking(loads, slots=None, time_limit=4.0, seed=0):
     """Returns a list of (doctor, slot_time), one per request.
     slots: optional set of slots the solver may use (it then only decides WHO gets which slot)."""
+    from ortools.sat.python import cp_model
+
     times = sorted({t for _, t in make_slots()})
     K, n = len(times), len(loads)
     L = [int(round(10 * x)) for x in loads]                       # tenths of a minute
@@ -129,6 +134,8 @@ def rebook(day, slots):
 
 
 def evaluate(n_days=40, seed0=30000):
+    import pandas as pd
+
     rows = []
     for k in range(n_days):
         day = generate_day(seed0 + k)

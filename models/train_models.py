@@ -5,12 +5,14 @@ Run from the project root:  python models/train_models.py
 import os, sys
 import numpy as np
 import pandas as pd
-import joblib
 from sklearn.metrics import mean_absolute_error, roc_auc_score
 from xgboost import XGBRegressor, XGBClassifier
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "simulator"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "simulator"))
+sys.path.insert(0, HERE)
 from generate_day import generate_day
+from tree_model import export_trees
 
 N_DAYS = 400
 VISIT_CODE = {"new": 0, "follow_up": 1, "emergency": 2}
@@ -68,7 +70,7 @@ if __name__ == "__main__":
     print(f"{len(data)} patient rows from {N_DAYS} simulated days\n")
     dur_model = train_duration(data)
     ns_model = train_no_show(data)
-    out = os.path.dirname(__file__)
-    joblib.dump(dur_model, os.path.join(out, "duration_model.joblib"))
-    joblib.dump(ns_model, os.path.join(out, "no_show_model.joblib"))
-    print("\nSaved duration_model.joblib and no_show_model.joblib")
+    out = HERE
+    export_trees(dur_model, os.path.join(out, "duration_model.json"), "regression")
+    export_trees(ns_model, os.path.join(out, "no_show_model.json"), "binary")
+    print("\nSaved duration_model.json and no_show_model.json")

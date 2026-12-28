@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd frontend && npm ci && npm run build",
+  "functions": {
+    "app.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,notebooks/**,data/**,.venv/**,venv/**,frontend/node_modules/**,frontend/src/**,frontend/package.json,frontend/package-lock.json,frontend/vite.config.js,frontend/index.html,**/__pycache__/**,**/*.pyc,**/*.joblib,Dockerfile,.dockerignore,.gitattributes,pytest.ini,requirements-dev.txt,README.md,LICENSE}"
+    }
+  }
+}

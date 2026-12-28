@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "simulator"))
 sys.path.insert(0, os.path.join(HERE, "..", "models"))
 from generate_day import generate_day, N_DOCTORS, LUNCH, DAY_END
 from wait_estimator import predict_durations
+from tree_model import load_tree_model
 
 STEAL_AFTER = 10.0  # minutes a booked patient waits before an idle doctor may take them
 APPT_BONUS = 10.0   # booked patients are treated as if they arrived this much earlier
@@ -130,8 +131,7 @@ def summarize(df, outages=()):
 
 
 def compare(n_days=200, outages=(), seed0=20000):
-    import joblib
-    model = joblib.load(os.path.join(HERE, "..", "models", "duration_model.joblib"))
+    model = load_tree_model(os.path.join(HERE, "..", "models", "duration_model.json"))
     rows = []
     for k in range(n_days):
         day = generate_day(seed0 + k)

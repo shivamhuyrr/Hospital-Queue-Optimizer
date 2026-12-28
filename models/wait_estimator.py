@@ -6,7 +6,6 @@ model's prediction (and randomly drops booked patients who may not show). The sp
 replays gives a range (10th-90th percentile) instead of a single fragile number.
 """
 import numpy as np
-import pandas as pd
 
 LUNCH = (240, 300)
 VISIT_CODE = {"new": 0, "follow_up": 1, "emergency": 2}
@@ -19,14 +18,21 @@ def after_lunch(t):
 
 
 def predict_durations(model, df):
-    """Predicted consultation minutes for each row (needs visit_type, age, complaints, arrival_time)."""
-    X = pd.DataFrame({
-        "visit_code": df["visit_type"].map(VISIT_CODE),
-        "age": df["age"],
-        "complaints": df["complaints"],
-        "arrival_time": df["arrival_time"],
-    })
-    return model.predict(X[DUR_FEATURES])
+    """Predicted consultation minutes for each row.
+
+    Accepts either a DataFrame with visit_type/age/complaints/arrival_time columns or a
+    numeric 2D array already ordered as DUR_FEATURES (visit_code, age, complaints, arrival_time).
+    """
+    if isinstance(df, np.ndarray):
+        X = df
+    else:
+        X = np.column_stack([
+            df["visit_type"].map(VISIT_CODE).to_numpy(dtype=float),
+            df["age"].to_numpy(dtype=float),
+            df["complaints"].to_numpy(dtype=float),
+            df["arrival_time"].to_numpy(dtype=float),
+        ])
+    return np.asarray(model.predict(X), dtype=float)
 
 
 def format_range(lo, hi, step=5):

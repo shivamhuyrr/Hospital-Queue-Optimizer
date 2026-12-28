@@ -7,7 +7,6 @@ Run from the project root after train_models.py:  python models/evaluate_estimat
 import os, sys
 import numpy as np
 import pandas as pd
-import joblib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "simulator"))
@@ -15,10 +14,11 @@ sys.path.insert(0, HERE)
 from generate_day import generate_day
 from baseline import simulate_baseline
 from wait_estimator import WaitEstimator, predict_durations, format_range
+from tree_model import load_tree_model
 
 N_DAYS = 40
 AVG_CONSULT = 9.0  # what a naive "people ahead x average" display would use
-dur_model = joblib.load(os.path.join(HERE, "duration_model.joblib"))
+dur_model = load_tree_model(os.path.join(HERE, "duration_model.json"))
 
 
 def calibrate_sigma(n_days=60):
